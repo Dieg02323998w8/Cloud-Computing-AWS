@@ -1,0 +1,98 @@
+{
+  "users": {
+    "hash": "id",
+    "attrs": {"id": "S", "email": "S", "company_id": "S", "company_type": "S", "city_zone": "S"},
+    "gsis": {
+      "email-index": {"hash": "email"},
+      "company-index": {"hash": "company_id"},
+      "type-location-index": {"hash": "company_type", "range": "city_zone"}
+    },
+    "pitr": true
+  },
+  "customer_documents": {"hash": "customer_id", "attrs": {"customer_id": "S"}, "cmk": true},
+  "events": {
+    "hash": "id",
+    "attrs": {"id": "S", "category": "S", "date": "S", "company_id": "S", "status": "S"},
+    "gsis": {
+      "category-date-index": {"hash": "category", "range": "date"},
+      "company-date-index": {"hash": "company_id", "range": "date"},
+      "status-date-index": {"hash": "status", "range": "date"}
+    },
+    "pitr": true
+  },
+  "promo_codes": {"hash": "event_id", "range": "code", "attrs": {"event_id": "S", "code": "S"}},
+  "bookings": {
+    "hash": "id",
+    "attrs": {"id": "S", "event_id": "S", "customer_id": "S", "company_id": "S", "created_at": "S", "ticket_code": "S"},
+    "gsis": {
+      "event-index": {"hash": "event_id", "range": "created_at"},
+      "customer-index": {"hash": "customer_id", "range": "created_at"},
+      "company-index": {"hash": "company_id", "range": "created_at"},
+      "ticket-index": {"hash": "ticket_code"}
+    },
+    "pitr": true
+  },
+  "links": {
+    "hash": "id",
+    "attrs": {"id": "S", "requester_company_id": "S", "provider_company_id": "S", "created_at": "S", "status": "S"},
+    "gsis": {
+      "requester-index": {"hash": "requester_company_id", "range": "created_at"},
+      "provider-index": {"hash": "provider_company_id", "range": "status"}
+    }
+  },
+  "service_requests": {
+    "hash": "id",
+    "attrs": {"id": "S", "customer_id": "S", "provider_company_id": "S", "status": "S", "booking_id": "S", "created_at": "S"},
+    "gsis": {
+      "customer-index": {"hash": "customer_id", "range": "created_at"},
+      "provider-index": {"hash": "provider_company_id", "range": "status"},
+      "booking-index": {"hash": "booking_id"}
+    }
+  },
+  "accommodations": {
+    "hash": "id",
+    "attrs": {"id": "S", "company_id": "S", "city_zone": "S", "status": "S"},
+    "gsis": {
+      "company-index": {"hash": "company_id"},
+      "location-index": {"hash": "city_zone", "range": "status"}
+    }
+  },
+  "vehicles": {
+    "hash": "id",
+    "attrs": {"id": "S", "company_id": "S"},
+    "gsis": {"company-index": {"hash": "company_id"}}
+  },
+  "drivers": {
+    "hash": "id",
+    "attrs": {"id": "S", "company_id": "S"},
+    "gsis": {"company-index": {"hash": "company_id"}}
+  },
+  "ledger": {
+    "hash": "company_id",
+    "range": "sk",
+    "attrs": {"company_id": "S", "sk": "S", "booking_id": "S"},
+    "gsis": {"booking-index": {"hash": "booking_id"}},
+    "pitr": true
+  },
+  "reviews": {
+    "hash": "target_id",
+    "range": "customer_id",
+    "attrs": {"target_id": "S", "customer_id": "S"},
+    "gsis": {"author-index": {"hash": "customer_id"}}
+  },
+  "follows": {
+    "hash": "follower_id",
+    "range": "followed_id",
+    "attrs": {"follower_id": "S", "followed_id": "S"},
+    "gsis": {"followed-index": {"hash": "followed_id"}}
+  },
+  "favorites": {"hash": "user_id", "range": "event_id", "attrs": {"user_id": "S", "event_id": "S"}},
+  "audit_log": {
+    "hash": "company_id",
+    "range": "sk",
+    "attrs": {"company_id": "S", "sk": "S", "actor_id": "S", "ts": "S"},
+    "gsis": {"actor-index": {"hash": "actor_id", "range": "ts"}},
+    "ttl": "ttl"
+  },
+  "fx_rates": {"hash": "base", "range": "date", "attrs": {"base": "S", "date": "S"}, "ttl": "ttl"}
+}

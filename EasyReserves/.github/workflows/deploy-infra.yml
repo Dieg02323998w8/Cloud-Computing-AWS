@@ -1,0 +1,123 @@
+name: deploy-infra
+
+on:
+  pull_request:
+    paths:
+      - "infrastructure/**"
+      - "backend/shared/tables.json"
+      - "backend/shared/permissions.json"
+      - ".github/workflows/deploy-infra.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infrastructure/**"
+      - "backend/shared/tables.json"
+      - "backend/shared/permissions.json"
+      - ".github/workflows/deploy-infra.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: terraform-${{ vars.TF_ENVIRONMENT || 'prod' }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  TF_IN_AUTOMATION: "true"
+  TF_VAR_environment: ${{ vars.TF_ENVIRONMENT || 'prod' }}
+  TF_VAR_region: ${{ vars.AWS_REGION }}
+  TF_VAR_platform_admin_emails: ${{ vars.TF_PLATFORM_ADMIN_EMAILS || '[]' }}
+  TF_VAR_alert_emails: ${{ vars.TF_ALERT_EMAILS || '[]' }}
+
+jobs:
+  validate:
+    uses: ./.github/workflows/validate.yml
+
+  plan:
+    if: github.event_name == 'pull_request'
+    needs: validate
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write       # OIDC: credenciales temporales, sin llaves guardadas
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: hashicorp/setup-terraform@v3.1.2
+        with:
+          terraform_version: "1.11.4"
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v4.0.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_PLAN }}   # solo lectura
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: init (backend parcial)
+        working-directory: infrastructure
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="key=easyreserves/${{ vars.TF_ENVIRONMENT || 'prod' }}/terraform.tfstate" \
+            -backend-config="region=${{ vars.AWS_REGION }}" \
+            -backend-config="use_lockfile=true"
+      - name: plan
+        id: plan
+        working-directory: infrastructure
+        run: terraform plan -input=false -no-color -lock-timeout=5m 2>&1 | tee plan.txt
+      - name: Resumen en el pull request
+        if: always()
+        uses: actions/github-script@v7.0.1
+        with:
+          script: |
+            const fs = require('fs');
+            let plan = fs.existsSync('infrastructure/plan.txt') ? fs.readFileSync('infrastructure/plan.txt', 'utf8') : 'Sin salida de plan.';
+            const summary = (plan.match(/^(Plan:.*|No changes\..*)$/m) || ['Revisar el log del plan.'])[0];
+            const body = `### Terraform plan\n**${summary}**\n<details><summary>Detalle</summary>\n\n\`\`\`\n${plan.slice(-60000)}\n\`\`\`\n</details>`;
+            await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
+
+  apply:
+    if: github.event_name != 'pull_request'
+    needs: validate
+    runs-on: ubuntu-24.04
+    environment: ${{ vars.TF_ENVIRONMENT || 'prod' }}   # entorno protegido: requiere aprobacion
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: hashicorp/setup-terraform@v3.1.2
+        with:
+          terraform_version: "1.11.4"
+      - uses: aws-actions/configure-aws-credentials@v4.0.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_INFRA }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: init (backend parcial)
+        working-directory: infrastructure
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="key=easyreserves/${{ vars.TF_ENVIRONMENT || 'prod' }}/terraform.tfstate" \
+            -backend-config="region=${{ vars.AWS_REGION }}" \
+            -backend-config="use_lockfile=true"
+      - run: terraform fmt -check -recursive
+        working-directory: infrastructure
+      - run: terraform validate
+        working-directory: infrastructure
+      - run: terraform apply -input=false -auto-approve -lock-timeout=10m
+        working-directory: infrastructure
+
+  alert:
+    if: failure() && github.event_name != 'pull_request'
+    needs: [validate, apply]
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: aws-actions/configure-aws-credentials@v4.0.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_APP }}    # el rol app solo puede publicar en el topic de alertas
+          aws-region: ${{ vars.AWS_REGION }}
+      - run: scripts/notify_failure.sh
+        env:
+          TF_ENVIRONMENT: ${{ vars.TF_ENVIRONMENT || 'prod' }}

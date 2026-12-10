@@ -1,0 +1,57 @@
+name: deploy-frontend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - "scripts/gen_config.sh"
+      - "scripts/smoke_site.sh"
+      - ".github/workflows/deploy-frontend.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  TF_ENVIRONMENT: ${{ vars.TF_ENVIRONMENT || 'prod' }}
+
+jobs:
+  validate:
+    uses: ./.github/workflows/validate.yml
+
+  deploy:
+    needs: validate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: aws-actions/configure-aws-credentials@v4.0.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_APP }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Generar config.js desde los parametros SSM
+        run: scripts/gen_config.sh "$TF_ENVIRONMENT" frontend/config.js
+      - name: Publicar en S3 (index y config.js sin cache)
+        run: |
+          bucket=$(aws ssm get-parameter --name "/easyreserves/${TF_ENVIRONMENT}/frontend_bucket" --query Parameter.Value --output text)
+          excludes=(--exclude "tests/*" --exclude "node_modules/*" --exclude "scripts/*" --exclude "package*.json" --exclude ".gitignore")
+          aws s3 sync frontend/ "s3://${bucket}/" --delete "${excludes[@]}" --exclude "index.html" --exclude "config.js" \
+            --cache-control "public, max-age=300"
+          aws s3 cp frontend/index.html "s3://${bucket}/index.html" --cache-control "no-cache" --content-type "text/html; charset=utf-8"
+          aws s3 cp frontend/config.js "s3://${bucket}/config.js" --cache-control "no-cache" --content-type "text/javascript; charset=utf-8"
+      - name: Invalidar CloudFront
+        run: |
+          id=$(aws ssm get-parameter --name "/easyreserves/${TF_ENVIRONMENT}/distribution_id" --query Parameter.Value --output text)
+          inv=$(aws cloudfront create-invalidation --distribution-id "$id" --paths "/*" --query Invalidation.Id --output text)
+          aws cloudfront wait invalidation-completed --distribution-id "$id" --id "$inv"
+      - name: Prueba de humo (index 200, config.js, /health de cada Lambda)
+        run: scripts/smoke_site.sh "$TF_ENVIRONMENT"
+      - name: Avisar el fallo al equipo
+        if: failure()
+        run: scripts/notify_failure.sh

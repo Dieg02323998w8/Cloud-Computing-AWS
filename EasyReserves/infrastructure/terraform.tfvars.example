@@ -1,0 +1,10 @@
+# Copiar a terraform.tfvars (no se versiona) o definir como variables de GitHub (TF_VAR_*).
+region      = "us-east-1"
+environment = "prod"
+
+platform_admin_emails = ["admin@ejemplo.com"]
+alert_emails          = ["equipo@ejemplo.com"]
+
+# Solo para entornos de prueba:
+# deletion_protection   = false
+# force_destroy_buckets = true

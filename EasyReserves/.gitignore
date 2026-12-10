@@ -1,0 +1,25 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+*.tfplan
+plan.txt
+infrastructure/modules/lambda/placeholder-*.zip
+# Python / Node
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
+node_modules/
+dist/
+playwright-report/
+test-results/
+# Generado por el despliegue
+frontend/config.js
+# Secretos
+.env
+*.pem

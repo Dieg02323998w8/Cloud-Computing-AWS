@@ -1,0 +1,26 @@
+{
+  "_doc": "R = lectura, W = escritura, RW = ambas. Fuente unica: la leen Terraform (modulo iam), el backend (ServiceContainer) y las pruebas.",
+  "tables": {
+    "users":              {"core": "RW", "client": "R",  "events": "R",  "lodging": "R",  "transport": "R"},
+    "customer_documents": {"core": "RW", "client": "W",  "events": "R"},
+    "events":             {"core": "R",  "client": "RW", "events": "RW", "lodging": "R",  "transport": "R"},
+    "promo_codes":        {"client": "RW", "events": "RW"},
+    "bookings":           {"core": "R",  "client": "RW", "events": "RW", "lodging": "R",  "transport": "R"},
+    "links":              {"client": "R", "events": "RW", "lodging": "RW", "transport": "RW"},
+    "service_requests":   {"core": "R",  "client": "RW", "events": "R",  "lodging": "RW", "transport": "RW"},
+    "accommodations":     {"core": "R",  "client": "R",  "lodging": "RW"},
+    "vehicles":           {"core": "R",  "client": "R",  "transport": "RW"},
+    "drivers":            {"transport": "RW"},
+    "ledger":             {"core": "RW", "client": "W",  "events": "W",  "lodging": "W",  "transport": "W"},
+    "reviews":            {"core": "RW"},
+    "follows":            {"core": "RW"},
+    "favorites":          {"client": "RW"},
+    "audit_log":          {"core": "RW", "events": "W",  "lodging": "W",  "transport": "W"},
+    "fx_rates":           {"core": "RW", "client": "R",  "events": "R",  "lodging": "R",  "transport": "R"}
+  },
+  "scan": {"core": ["users"]},
+  "kms_documents": ["core", "client", "events"],
+  "sns_subscribe": ["core"],
+  "cognito_admin": ["core"],
+  "media_put": ["core"]
+}

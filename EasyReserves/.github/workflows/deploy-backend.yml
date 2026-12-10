@@ -1,0 +1,108 @@
+name: deploy-backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "scripts/package_lambda.sh"
+      - ".github/workflows/deploy-backend.yml"
+  workflow_dispatch:
+    inputs:
+      all:
+        description: "Desplegar todos los servicios"
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  TF_ENVIRONMENT: ${{ vars.TF_ENVIRONMENT || 'prod' }}
+
+jobs:
+  validate:
+    uses: ./.github/workflows/validate.yml
+
+  detect:
+    needs: validate
+    runs-on: ubuntu-24.04
+    outputs:
+      services: ${{ steps.diff.outputs.services }}
+      any: ${{ steps.diff.outputs.any }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0
+      - id: diff
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.all }}" = "true" ]; then
+            services='["core","client","events","lodging","transport"]'
+          else
+            services=$(python scripts/changed_services.py "${{ github.event.before }}" "${{ github.sha }}")
+          fi
+          echo "services=$services" >> "$GITHUB_OUTPUT"
+          [ "$services" = "[]" ] && echo "any=false" >> "$GITHUB_OUTPUT" || echo "any=true" >> "$GITHUB_OUTPUT"
+          echo "Servicios a desplegar: $services"
+
+  deploy:
+    name: deploy ${{ matrix.service }}
+    needs: detect
+    if: needs.detect.outputs.any == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJson(needs.detect.outputs.services) }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.3.0
+        with:
+          python-version: "3.12"
+      - uses: aws-actions/configure-aws-credentials@v4.0.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_APP }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Paquete arm64 con dependencias
+        run: scripts/package_lambda.sh ${{ matrix.service }}
+      - name: Subir codigo y publicar version
+        id: publish
+        run: |
+          fn="er-${TF_ENVIRONMENT}-${{ matrix.service }}"
+          aws lambda update-function-code --function-name "$fn" --zip-file "fileb://dist/${{ matrix.service }}.zip" --architectures arm64 > /dev/null
+          aws lambda wait function-updated --function-name "$fn"
+          version=$(aws lambda publish-version --function-name "$fn" --query Version --output text)
+          aws lambda wait function-active-v2 --function-name "$fn" --qualifier "$version" || true
+          echo "function=$fn" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Prueba de humo de la version NUEVA (el alias aun no cambia)
+        run: |
+          pip install --quiet boto3
+          python scripts/smoke_lambda.py "${{ steps.publish.outputs.function }}" "${{ steps.publish.outputs.version }}" "${{ matrix.service }}"
+      - name: Mover el alias live a la version probada
+        run: |
+          aws lambda update-alias --function-name "${{ steps.publish.outputs.function }}" --name live --function-version "${{ steps.publish.outputs.version }}" > /dev/null
+          echo "alias live -> v${{ steps.publish.outputs.version }}"
+      - name: Prueba de humo por el alias
+        run: python scripts/smoke_lambda.py "${{ steps.publish.outputs.function }}" live "${{ matrix.service }}"
+      - name: Avisar el fallo al equipo
+        if: failure()
+        run: scripts/notify_failure.sh
+
+  alert:
+    if: failure() && (needs.validate.result == 'failure' || needs.detect.result == 'failure')
+    needs: [validate, detect]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: aws-actions/configure-aws-credentials@v4.0.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_APP }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - run: scripts/notify_failure.sh

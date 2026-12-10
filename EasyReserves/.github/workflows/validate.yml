@@ -1,0 +1,83 @@
+name: validate
+
+# Se ejecuta en pull requests y pushes, y se reutiliza (workflow_call) desde los workflows de despliegue:
+# nada se despliega si estas pruebas no pasan. No usa credenciales de AWS.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (compileall + pytest con moto)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.3.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install -r backend/requirements-dev.txt
+      - run: python -m compileall -q backend scripts
+      - name: Pruebas con cobertura
+        working-directory: backend
+        run: pytest -q --cov=shared --cov=core --cov=client --cov=events --cov=lodging --cov=transport --cov-report=term-missing --cov-fail-under=90
+      - name: Servicios cambiados (script)
+        run: python scripts/changed_services.py 0000000000000000000000000000000000000000 HEAD
+
+  frontend:
+    name: Frontend (sintaxis, identificadores, unitarias, integracion y E2E)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-node@v4.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5.3.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install -r backend/requirements-dev.txt
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run check
+        working-directory: frontend
+      - run: npm test
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: E2E con Chromium contra el entorno local (moto), nunca contra AWS
+        run: npm run test:e2e
+        working-directory: frontend
+
+  terraform:
+    name: Terraform (fmt y validate sin backend)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: hashicorp/setup-terraform@v3.1.2
+        with:
+          terraform_version: "1.11.4"
+      - run: terraform fmt -check -recursive
+      - name: validate infrastructure
+        working-directory: infrastructure
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+      - name: validate bootstrap
+        working-directory: bootstrap
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate

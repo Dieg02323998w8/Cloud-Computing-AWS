@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 520" font-family="Inter,Arial,sans-serif" font-size="13">
+  <defs><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#3157d5"/></marker></defs>
+  <rect width="980" height="520" fill="#f5f7fb"/>
+  <text x="20" y="28" font-size="18" font-weight="700" fill="#172033">EasyReserves en AWS</text>
+  <g fill="#fff" stroke="#3157d5" stroke-width="1.5">
+    <rect x="20" y="200" width="120" height="60" rx="10"/><rect x="190" y="110" width="140" height="60" rx="10"/><rect x="190" y="230" width="140" height="60" rx="10"/>
+    <rect x="190" y="350" width="140" height="60" rx="10"/><rect x="390" y="230" width="150" height="60" rx="10"/>
+    <rect x="600" y="70" width="110" height="46" rx="10"/><rect x="600" y="130" width="110" height="46" rx="10"/><rect x="600" y="190" width="110" height="46" rx="10"/>
+    <rect x="600" y="250" width="110" height="46" rx="10"/><rect x="600" y="310" width="110" height="46" rx="10"/>
+    <rect x="780" y="130" width="170" height="70" rx="10"/><rect x="780" y="240" width="170" height="60" rx="10"/><rect x="780" y="340" width="170" height="60" rx="10"/>
+    <rect x="390" y="430" width="150" height="56" rx="10"/><rect x="600" y="430" width="140" height="56" rx="10"/>
+  </g>
+  <g fill="#172033" text-anchor="middle">
+    <text x="80" y="226">Navegador</text><text x="80" y="244" font-size="11">módulos ES</text>
+    <text x="260" y="136">CloudFront</text><text x="260" y="154" font-size="11">OAC · CSP · HSTS</text>
+    <text x="260" y="256">Cognito</text><text x="260" y="274" font-size="11">grupos · JWT</text>
+    <text x="260" y="376">GitHub Actions</text><text x="260" y="394" font-size="11">OIDC · plan/apply</text>
+    <text x="465" y="256">API Gateway</text><text x="465" y="274" font-size="11">authorizer JWT</text>
+    <text x="655" y="98">core</text><text x="655" y="158">client</text><text x="655" y="218">events</text><text x="655" y="278">lodging</text><text x="655" y="338">transport</text>
+    <text x="865" y="160">DynamoDB</text><text x="865" y="178" font-size="11">16 tablas · KMS · PITR</text>
+    <text x="865" y="266">SNS confirmaciones</text><text x="865" y="284" font-size="11">filtro recipient_id</text>
+    <text x="865" y="366">S3 frontend / medios</text>
+    <text x="465" y="456">CloudWatch</text><text x="465" y="474" font-size="11">logs · EMF · alarmas</text>
+    <text x="670" y="456">SNS alertas</text><text x="670" y="474" font-size="11">correo del equipo</text>
+  </g>
+  <g stroke="#3157d5" stroke-width="1.6" fill="none" marker-end="url(#a)">
+    <path d="M140,225 L190,150"/><path d="M140,235 L190,258"/><path d="M330,260 L390,260"/>
+    <path d="M540,255 L600,95"/><path d="M540,258 L600,153"/><path d="M540,260 L600,213"/><path d="M540,262 L600,273"/><path d="M540,265 L600,333"/>
+    <path d="M710,150 L780,165"/><path d="M710,270 L780,268"/><path d="M330,140 L780,370" stroke-dasharray="5 4"/>
+    <path d="M465,290 L465,430" stroke-dasharray="5 4"/><path d="M540,458 L600,458"/><path d="M330,385 L600,325" stroke-dasharray="5 4"/>
+  </g>
+</svg>
